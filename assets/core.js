@@ -10,13 +10,13 @@
   };
 
   const HUBS = [
-    { key: 'personal', role: 'personal', name: 'Pessoal', base: '/personal/', pages: [
+    { key: 'personal', role: 'personal', name: 'Pessoal', base: '/personal/', links: [], pages: [
       ['Início', ''], ['Finanças', 'financas/'], ['Imóvel', 'imovel/'], ['Simulador Price', 'imovel/simulador-price/'], ['Saúde', 'saude/']] },
-    { key: 'dungeon', role: 'dungeon', name: 'Dungeon Co.', base: '/dungeon-co/', pages: [
+    { key: 'dungeon', role: 'dungeon', name: 'Dungeon Co.', base: '/dungeon-co/', links: [], pages: [
       ['Painel', ''], ['Caixa', 'caixa/'], ['Produção', 'producao/'], ['Orçamento & Estoque', 'orcamento/'], ['Fiscal', 'fiscal/', 'fiscal']] },
-    { key: 'inteli', role: 'inteli', name: 'Inteli', base: '/inteli/', pages: [
+    { key: 'inteli', role: 'inteli', name: 'Inteli', base: '/inteli/', links: [], pages: [
       ['Início', ''], ['Aulas', 'aulas/'], ['EXEC', 'exec/']] },
-    { key: 'usp', role: 'usp', name: 'USP', base: '/usp/', pages: [['Início', '']] }
+    { key: 'usp', role: 'usp', name: 'USP', base: '/usp/', links: [], pages: [['Início', '']] }
   ];
 
   const TOKEN_KEY = 'dash.session';
@@ -117,8 +117,9 @@
     const header = h('header', { class: 'topbar' },
       h('div', { class: 'topbar-row' },
         h('a', { class: 'brand', href: hub.base }, hub.name),
-        h('nav', { class: 'hubs' }, HUBS.filter((x) => roles.includes(x.role)).map((x) =>
-          h('a', { href: x.base, class: x.key === hubKey ? 'active' : '' }, x.name))),
+        h('nav', { class: 'hubs' }, HUBS.filter((x) => (x.key === hubKey || hub.links.includes(x.key)) && roles.includes(x.role)).length > 1
+          ? HUBS.filter((x) => (x.key === hubKey || hub.links.includes(x.key)) && roles.includes(x.role)).map((x) =>
+            h('a', { href: x.base, class: x.key === hubKey ? 'active' : '' }, x.name)) : []),
         h('div', { class: 'spacer' }),
         h('button', { id: 'themeBtn', class: 'icon-btn', type: 'button', onclick: () => applyTheme(currentTheme() === 'dark' ? 'light' : 'dark') }),
         USER ? h('button', { class: 'btn ghost sm', type: 'button', onclick: logout, title: USER.email }, 'Sair') : null),
