@@ -5,7 +5,7 @@
   'use strict';
 
   const CONFIG = {
-    EXEC_URL: 'https://script.google.com/macros/s/AKfycbzsVicOvN7xnwg41dVCpICIoSTxY2R6fm70hRmp6GNSQopSIeIxvnwse943I3xA0OCz9Q/exec',
+    EXEC_URL: 'https://script.google.com/macros/s/AKfycbxx3n3OhSa_jC-3UkkU0P2tkfjbFSSrD7jxsh6VDhMBaTjTPBRY7WbQJMXNe4RXp79mUA/exec',
     CLIENT_ID: '876884915802-b49n80stnjui4htie3k4jpt44fjr6k6b.apps.googleusercontent.com'
   };
 
