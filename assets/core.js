@@ -383,6 +383,67 @@
     }
   }
 
+  /* Leitor mínimo de .xlsx (zip + XML), sem bibliotecas: devolve [{name, rows:[[...]]}] */
+  async function readXlsx(file) {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    const dv = new DataView(buf.buffer);
+    let eocd = -1;
+    for (let i = buf.length - 22; i >= Math.max(0, buf.length - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) throw new Error('Arquivo .xlsx inválido.');
+    const count = dv.getUint16(eocd + 10, true);
+    let p = dv.getUint32(eocd + 16, true);
+    const entries = {};
+    for (let n = 0; n < count; n++) {
+      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+      const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+      const off = dv.getUint32(p + 42, true);
+      const name = new TextDecoder().decode(buf.subarray(p + 46, p + 46 + nlen));
+      entries[name] = { method, csize, off };
+      p += 46 + nlen + xlen + clen;
+    }
+    const read = async (name) => {
+      const e = entries[name]; if (!e) return null;
+      const start = e.off + 30 + dv.getUint16(e.off + 26, true) + dv.getUint16(e.off + 28, true);
+      const raw = buf.subarray(start, start + e.csize);
+      if (e.method === 0) return new TextDecoder().decode(raw);
+      const ds = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return await new Response(ds).text();
+    };
+    const xml = (t) => new DOMParser().parseFromString(t, 'application/xml');
+    const shared = [];
+    const ssT = await read('xl/sharedStrings.xml');
+    if (ssT) xml(ssT).querySelectorAll('si').forEach((si) => shared.push(Array.from(si.querySelectorAll('t')).map((t) => t.textContent).join('')));
+    const wb = xml(await read('xl/workbook.xml'));
+    const rels = xml(await read('xl/_rels/workbook.xml.rels'));
+    const relMap = {};
+    rels.querySelectorAll('Relationship').forEach((r) => { relMap[r.getAttribute('Id')] = r.getAttribute('Target'); });
+    const out = [];
+    for (const sh of Array.from(wb.querySelectorAll('sheet'))) {
+      const rid = sh.getAttribute('r:id') || sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+      let target = relMap[rid] || ''; target = target.replace(/^\//, '');
+      if (!target.startsWith('xl/')) target = 'xl/' + target;
+      const doc = await read(target); if (!doc) continue;
+      const rows = [];
+      xml(doc).querySelectorAll('sheetData > row').forEach((row) => {
+        const r = [];
+        row.querySelectorAll('c').forEach((c) => {
+          const ref = c.getAttribute('r') || ''; let col = 0;
+          for (const ch of ref.replace(/\d+/g, '')) col = col * 26 + (ch.charCodeAt(0) - 64);
+          const t = c.getAttribute('t'); const v = c.querySelector('v'); let val = v ? v.textContent : '';
+          if (t === 's') val = shared[+val] || '';
+          else if (t === 'inlineStr') val = Array.from(c.querySelectorAll('t')).map((x) => x.textContent).join('');
+          else if (t !== 'str' && val !== '' && !isNaN(val)) val = Number(val);
+          r[Math.max(0, col - 1)] = val;
+        });
+        rows.push(Array.from(r, (x) => (x === undefined ? '' : x)));
+      });
+      out.push({ name: sh.getAttribute('name'), rows });
+    }
+    return out;
+  }
+  /** Número de série do Excel → AAAA-MM-DD */
+  function excelDate(n) { const d = new Date(Math.round((Number(n) - 25569) * 864e5)); return d.toISOString().slice(0, 10); }
+
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); toast('Copiado.'); } catch (e) { toast('Não foi possível copiar.', 'err'); }
   }
@@ -398,7 +459,7 @@
   window.Dash = {
     CONFIG, HUBS, $, $$, h, num, toNum, brl, pct, fmtDate, ym, today, monthLabel, addMonths, sum, groupBy, uid,
     api, store, settings, boot, toast, busy, form, table, kpi, progress, tabs, section, chart, chartBox,
-    fileToBase64, fileToText, upload, openFile, copy, askAI,
+    fileToBase64, fileToText, readXlsx, excelDate, upload, openFile, copy, askAI,
     get user() { return USER; }
   };
 })();
